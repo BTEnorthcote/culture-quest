@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Culture Quest: Lab Edition</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;600;700&display=swap');
+        body { font-family: 'Space Grotesk', sans-serif; background-color: #020617; color: #f1f5f9; }
+        
+        .petri-dish {
+            width: 320px; height: 320px; border-radius: 50%;
+            background: radial-gradient(circle, #0f172a 0%, #020617 100%);
+            border: 10px solid #334155; position: relative; overflow: hidden;
+            box-shadow: 0 0 60px rgba(34, 197, 94, 0.1);
+        }
+
+        /* The Invasive Species Visual Overlay */
+        #competitor-layer {
+            position: absolute; inset: 0;
+            background: radial-gradient(circle, rgba(239, 68, 68, 0.2) 0%, transparent 70%);
+            opacity: 0; transition: opacity 0.8s ease;
+            pointer-events: none; z-index: 5;
+        }
+
+        .bacterium {
+            position: absolute; width: 12px; height: 6px; border-radius: 10px;
+            pointer-events: none;
+            will-change: transform;
+        }
+
+        .strain-card {
+            cursor: pointer; transition: all 0.3s ease; border: 2px solid transparent;
+        }
+        .strain-card:hover { transform: translateY(-5px); border-color: #3b82f6; }
+        .strain-selected { border-color: #22c55e !important; background: #064e3b !important; }
+
+        input[type=range] { accent-color: #3b82f6; cursor: pointer; }
+        .stat-glow { text-shadow: 0 0 10px rgba(59, 130, 246, 0.5); }
+    </style>
+</head>
+<body class="p-4">
+
+    <!-- SCREEN 1: Strain Selection -->
+    <div id="selection-screen" class="max-w-4xl mx-auto mt-10 text-center">
+        <h1 class="text-5xl font-extrabold mb-4 bg-clip-text text-transparent bg-gradient-to-r from-blue-400 to-green-400">CULTURE QUEST: Lab Edition</h1>
+        <p class="text-slate-400 mb-10 text-lg">Select a bacterial species to begin your experiment.</p>
+        
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-10">
+            <!-- E. coli -->
+            <div onclick="selectStrain('A', this)" class="strain-card p-6 bg-slate-900 rounded-2xl">
+                <div class="w-12 h-6 bg-green-500 rounded-full mx-auto mb-4"></div>
+                <h3 class="text-xl font-bold mb-2 italic">Escherichia coli</h3>
+                <p class="text-xs text-slate-500">A common mesophile found in the human digestive system. Thrives at body temperature.</p>
+            </div>
+            <!-- Pseudomonas -->
+            <div onclick="selectStrain('B', this)" class="strain-card p-6 bg-slate-900 rounded-2xl">
+                <div class="w-12 h-6 bg-blue-500 rounded-full mx-auto mb-4"></div>
+                <h3 class="text-xl font-bold mb-2 italic">Pseudomonas</h3>
+                <p class="text-xs text-slate-500">A psychrotrophic species often responsible for food spoilage in cool environments.</p>
+            </div>
+            <!-- Thermophile -->
+            <div onclick="selectStrain('C', this)" class="strain-card p-6 bg-slate-900 rounded-2xl">
+                <div class="w-12 h-6 bg-red-500 rounded-full mx-auto mb-4"></div>
+                <h3 class="text-xl font-bold mb-2 italic">Thermophile</h3>
+                <p class="text-xs text-slate-500">Extremophiles found in hot springs or hydrothermal vents. Requires high heat to metabolize.</p>
+            </div>
+        </div>
+
+        <button id="start-btn" disabled onclick="launchGame()" class="px-12 py-4 bg-slate-700 text-slate-400 text-xl font-bold rounded-full transition-all">
+            Select a Species First
+        </button>
+    </div>
+
+    <!-- SCREEN 2: The Simulator -->
+    <div id="game-ui" class="max-w-7xl mx-auto hidden pt-4">
+        <div class="flex justify-between items-center mb-6">
+            <div>
+                <h2 class="text-2xl font-bold italic"><span id="active-strain-name" class="text-blue-400">---</span> <span class="text-slate-500 not-italic text-lg">Culture</span></h2>
+                <p class="text-sm text-slate-500">Identify the optimal abiotic factors for this specific species.</p>
+            </div>
+            <button onclick="location.reload()" class="bg-slate-800 px-4 py-2 rounded-lg text-xs hover:bg-red-900 transition">Reset Experiment</button>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            
+            <!-- CONTROLS -->
+            <div class="lg:col-span-3 space-y-4">
+                <div class="bg-slate-900 p-5 rounded-2xl border border-slate-800">
+                    <h3 class="text-blue-400 font-bold mb-4 flex items-center gap-2">🌡️ Abiotic Factors</h3>
+                    <div class="space-y-6">
+                        <div>
+                            <label class="flex justify-between text-xs mb-2">Temperature: <b><span id="temp-val">25</span>°C</b></label>
+                            <input type="range" id="temp-slider" min="0" max="100" value="25" class="w-full">
+                        </div>
+                        <div>
+                            <label class="flex justify-between text-xs mb-2">pH Level: <b><span id="ph-val">7.0</span></b></label>
+                            <input type="range" id="ph-slider" min="0" max="14" step="0.1" value="7.0" class="w-full">
+                        </div>
+                        <div>
+                            <label class="flex justify-between text-xs mb-2">Nutrient Density: <b><span id="nut-val">50</span>%</b></label>
+                            <input type="range" id="nut-slider" min="0" max="100" value="50" class="w-full">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-slate-900 p-5 rounded-2xl border border-slate-800">
+                    <h3 class="text-green-400 font-bold mb-4">🍎 Biotic Factors</h3>
+                    <div class="flex flex-col gap-3">
+                        <div class="flex items-center justify-between p-3 bg-slate-950 rounded-xl border border-slate-800">
+                            <div>
+                                <p class="text-xs font-bold">Invasive Competitor</p>
+                                <p class="text-[9px] text-slate-500">Resource competition</p>
+                            </div>
+                            <input type="checkbox" id="comp-check" onchange="toggleCompetitorVisual()" class="w-5 h-5 accent-red-500">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- SIMULATION AREA -->
+            <div class="lg:col-span-6 flex flex-col items-center gap-6">
+                <div class="petri-dish" id="petri-dish">
+                    <div id="competitor-layer"></div>
+                </div>
+                
+                <div class="grid grid-cols-3 gap-4 w-full">
+                    <div class="bg-slate-900 p-4 rounded-xl text-center border border-slate-800">
+                        <p class="text-[10px] text-slate-500 uppercase">Population</p>
+                        <p id="pop-count" class="text-3xl font-bold text-green-400 stat-glow">1</p>
+                    </div>
+                    <div class="bg-slate-900 p-4 rounded-xl text-center border border-slate-800">
+                        <p class="text-[10px] text-slate-500 uppercase">Growth Rate</p>
+                        <p id="rate-val" class="text-xl font-bold text-blue-400">Stable</p>
+                    </div>
+                    <div class="bg-slate-900 p-4 rounded-xl text-center border border-slate-800">
+                        <p class="text-[10px] text-slate-500 uppercase">Status</p>
+                        <p id="status-val" class="text-xs font-bold text-slate-300 pt-2">N/A</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- DATA LOGS -->
+            <div class="lg:col-span-3 space-y-4">
+                <div class="bg-slate-900 p-5 rounded-2xl border border-slate-800">
+                    <h3 class="text-purple-400 font-bold mb-2 text-sm uppercase">Metabolic Waste</h3>
+                    <div class="w-full bg-slate-950 h-3 rounded-full overflow-hidden mb-4">
+                        <div id="toxin-bar" class="h-full bg-purple-600 transition-all duration-300" style="width: 0%"></div>
+                    </div>
+                    <button onclick="state.toxins = 0" class="w-full py-2 bg-purple-900/40 border border-purple-500 rounded text-[10px] uppercase font-bold hover:bg-purple-900 transition">Flush Waste (Excretion)</button>
+                </div>
+
+                <div class="bg-slate-900 p-5 rounded-2xl border border-slate-800 h-[220px] flex flex-col">
+                    <h3 class="text-xs font-bold text-slate-500 uppercase mb-2">Microscope Log</h3>
+                    <div id="log" class="text-[10px] font-mono overflow-y-auto space-y-1 text-slate-400"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const strains = {
+            'A': { name: 'E. coli', color: '#22c55e', optTemp: 37, optPH: 7.0, baseGrowth: 0.08 },
+            'B': { name: 'Pseudomonas', color: '#3b82f6', optTemp: 12, optPH: 8.5, baseGrowth: 0.07 },
+            'C': { name: 'Thermophile', color: '#ef4444', optTemp: 75, optPH: 4.5, baseGrowth: 0.10 }
+        };
+
+        let activeStrain = null;
+        let state = { population: 1, toxins: 0 };
+        const petriDish = document.getElementById('petri-dish');
+
+        function selectStrain(id, el) {
+            activeStrain = strains[id];
+            document.querySelectorAll('.strain-card').forEach(c => c.classList.remove('strain-selected'));
+            el.classList.add('strain-selected');
+            const btn = document.getElementById('start-btn');
+            btn.disabled = false;
+            btn.innerText = `Culture ${activeStrain.name}`;
+            btn.className = "px-12 py-4 bg-blue-600 text-white text-xl font-bold rounded-full shadow-xl hover:bg-blue-500 transition-all";
+        }
+
+        function launchGame() {
+            document.getElementById('selection-screen').classList.add('hidden');
+            document.getElementById('game-ui').classList.remove('hidden');
+            document.getElementById('active-strain-name').innerText = activeStrain.name;
+            createBac();
+            requestAnimationFrame(gameLoop);
+        }
+
+        function createBac() {
+            if (petriDish.children.length > 150) return; 
+            const b = document.createElement('div');
+            b.className = 'bacterium';
+            b.style.background = activeStrain.color;
+            const x = Math.random() * 280 + 20;
+            const y = Math.random() * 280 + 20;
+            b.style.transform = `translate(${x}px, ${y}px) rotate(${Math.random() * 360}deg)`;
+            petriDish.appendChild(b);
+        }
+
+        function toggleCompetitorVisual() {
+            const isComp = document.getElementById('comp-check').checked;
+            document.getElementById('competitor-layer').style.opacity = isComp ? "1" : "0";
+            addLog(isComp ? "Invasive competitor introduced. Resource competition active." : "Invasive species removed.");
+        }
+
+        function addLog(msg) {
+            const l = document.getElementById('log');
+            const p = document.createElement('p');
+            p.innerText = `> ${msg}`;
+            l.prepend(p);
+            if (l.children.length > 15) l.removeChild(l.lastChild);
+        }
+
+        let lastTime = 0;
+        function gameLoop(time) {
+            if (time - lastTime < 100) { 
+                requestAnimationFrame(gameLoop);
+                return;
+            }
+            lastTime = time;
+
+            const temp = parseInt(document.getElementById('temp-slider').value);
+            const ph = parseFloat(document.getElementById('ph-slider').value);
+            const nut = parseInt(document.getElementById('nut-slider').value);
+            const comp = document.getElementById('comp-check').checked;
+
+            document.getElementById('temp-val').innerText = temp;
+            document.getElementById('ph-val').innerText = ph.toFixed(1);
+            document.getElementById('nut-val').innerText = nut;
+
+            // Environmental Modifiers
+            const tempFactor = Math.max(0, 1 - (Math.abs(temp - activeStrain.optTemp) / 35));
+            const phFactor = Math.max(0, 1 - (Math.abs(ph - activeStrain.optPH) / 4));
+            const nutFactor = nut / 100;
+            
+            state.toxins += (state.population * 0.001);
+            if (state.toxins > 100) state.toxins = 100;
+            const wasteFactor = Math.max(0, 1 - (state.toxins / 100));
+            const compFactor = comp ? 0.35 : 1.0;
+
+            let growthResult = activeStrain.baseGrowth * tempFactor * phFactor * nutFactor * wasteFactor * compFactor;
+
+            // Growth Labels: Slow and Rapid
+            let rateText = "Halted";
+            if (growthResult > 0.04) {
+                rateText = "Rapid";
+                document.getElementById('rate-val').className = "text-xl font-bold text-green-400";
+            } else if (growthResult > 0) {
+                rateText = "Slow";
+                document.getElementById('rate-val').className = "text-xl font-bold text-blue-400";
+            } else {
+                document.getElementById('rate-val').className = "text-xl font-bold text-red-400";
+            }
+            document.getElementById('rate-val').innerText = rateText;
+            
+            document.getElementById('toxin-bar').style.width = `${state.toxins}%`;
+            
+            // Reproduction via Binary Fission
+            if (Math.random() < growthResult && state.population < 10000) {
+                state.population++;
+                createBac();
+                if (state.population % 25 === 0) addLog(`Binary Fission: Population ${state.population}`);
+            }
+
+            // Limiting Factors / Death Phase
+            const isStressed = (tempFactor < 0.1 || phFactor < 0.1 || state.toxins > 85 || nut < 10);
+            if (isStressed) {
+                document.getElementById('status-val').innerText = "STRESS DETECTED";
+                document.getElementById('status-val').className = "text-[10px] font-bold text-red-500 pt-2";
+                if (state.population > 1 && Math.random() < 0.15) {
+                    state.population--;
+                    const bacs = petriDish.getElementsByClassName('bacterium');
+                    if (bacs.length > 0) petriDish.removeChild(bacs[0]);
+                }
+            } else {
+                document.getElementById('status-val').innerText = "OPTIMAL STASIS";
+                document.getElementById('status-val').className = "text-[10px] font-bold text-green-500 pt-2";
+            }
+
+            document.getElementById('pop-count').innerText = Math.floor(state.population);
+            requestAnimationFrame(gameLoop);
+        }
+    </script>
+</body>
+</html>
